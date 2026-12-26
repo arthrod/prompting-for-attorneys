@@ -3,7 +3,7 @@ const L = window.LESSONS, KEY = 'asr-prompting-progress', SIZE = 'asr-prompting-
 const app = document.getElementById('app');
 const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const pad = n => String(n).padStart(2,'0');
-const MODELS = [{ id: 'glm-4.7-flash', name: 'GLM-4.7-Flash' }, { id: 'gpt-oss-20b', name: 'GPT-OSS-20B' }];
+const MODELS = [{ id: 'gpt-oss-20b', name: 'GPT-OSS-20B' }, { id: 'glm-4.7-flash', name: 'GLM-4.7-Flash' }];
 const words = s => s.trim() ? s.trim().split(/\s+/).length : 0;
 let state = {}; try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) {}
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
