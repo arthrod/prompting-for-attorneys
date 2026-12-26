@@ -1,5 +1,9 @@
-import { assertEquals } from "jsr:@std/assert@1";
-import { loadLessons, renderHome, renderLesson, renderPage } from "./page.ts";
+import { test } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { deepEqual as assertEquals } from "node:assert/strict";
+import { loadLessons, renderHome, renderLesson, renderPage } from "../src/page.ts";
+
+const read = (url: URL) => readFile(url, "utf8");
 
 const SLUGS = [
   "persona",
@@ -27,9 +31,9 @@ const TITLES = [
   "Put what matters most at the end",
 ];
 
-Deno.test("the served pages list every lesson and both panes", async () => {
-  const src = await Deno.readTextFile(new URL("./js/lessons.js", import.meta.url));
-  const index = await Deno.readTextFile(new URL("./index.html", import.meta.url));
+test("the served pages list every lesson and both panes", async () => {
+  const src = await read(new URL("../public/js/lessons.js", import.meta.url));
+  const index = await read(new URL("../index.html", import.meta.url));
   const lessons = loadLessons(src);
   assertEquals(lessons.map((lesson) => lesson.slug), SLUGS);
   assertEquals(lessons.map((lesson) => lesson.title), TITLES);

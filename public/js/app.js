@@ -3,7 +3,7 @@ const L = window.LESSONS, KEY = 'asr-prompting-progress', SIZE = 'asr-prompting-
 const app = document.getElementById('app');
 const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const pad = n => String(n).padStart(2,'0');
-const MODELS = [{ id: 'glm-5.3-flash', name: 'GLM-5.3-Flash' }, { id: 'glm-5.3-flashx-legal', name: 'GLM-5.3-FlashX-Legal' }];
+const MODELS = [{ id: 'glm-4.7-flash', name: 'GLM-4.7-Flash' }, { id: 'gpt-oss-20b', name: 'GPT-OSS-20B' }];
 const words = s => s.trim() ? s.trim().split(/\s+/).length : 0;
 let state = {}; try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) {}
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -210,9 +210,8 @@ ${lessonList(slug)}
   const ask = async (col, p, m) => {
     const rb = col.querySelector('.rb'), rm = col.querySelector('.rmeta'), t0 = Date.now();
     try {
-      // Practice instruction only. The val uses this same sentence and ignores any other system text.
-      // `model` names the model asked for; the val falls back to its default until it routes by model.
-      const res = await fetch('/api/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ system: 'You are assisting a lawyer who is practising prompting techniques. Answer the prompt directly and professionally. Do not add disclaimers about seeking legal counsel.', prompt: p, model: m }) });
+      // The practice instruction is set by the Worker (src/index.ts). `model` is one of MODELS.
+      const res = await fetch('/api/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: p, model: m }) });
       const data = await res.json().catch(() => ({}));
       if (res.status === 429) { rb.textContent = 'Too many practice runs. Copy the prompt into your own assistant and try again in a minute.'; rm.textContent = 'limit'; }
       else if (!res.ok || typeof data.text !== 'string' || !data.text.trim()) throw new Error('empty');
@@ -229,7 +228,7 @@ ${lessonList(slug)}
     run.disabled = true;
     resp.classList.add('show'); resp.classList.toggle('pair', prompts.length > 1); resp.dataset.cols = String(prompts.length);
     resp.innerHTML = jobs.map((j, k) => column('r' + k, j.t, j.mdl.name, j.q)).join('');
-    // one after the other: the shared quota allows four calls a minute across every visitor
+    // one after the other: the model calls are capped per minute across every visitor
     for (let k = 0; k < jobs.length; k++) await ask(document.getElementById('r' + k), jobs[k].q, jobs[k].mdl.id);
     run.disabled = false;
   };

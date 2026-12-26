@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "prompting-for-attorneys",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "build": { "command": "bun run build" },
+  "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
+  "ai": { "binding": "AI" },
+  // Per Cloudflare location, on top of the in-memory caps in src/ratelimit.ts.
+  "ratelimits": [
+    { "name": "TRY_IT", "namespace_id": "4101", "simple": { "limit": 12, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

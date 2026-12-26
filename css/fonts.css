@@ -1,4 +1,0 @@
-/* Val Town rejects binary files, so the val loads the same woff2 files
-   that live in this repository (Latin subsets, variable axes). */
-@font-face{font-family:'Libre Franklin';font-style:normal;font-weight:100 900;font-display:swap;src:url("https://cdn.jsdelivr.net/gh/arthrod/prompting-for-attorneys@77cebdf/fonts/libre-franklin.woff2") format('woff2');}
-@font-face{font-family:'Roboto Mono';font-style:normal;font-weight:100 700;font-display:swap;src:url("https://cdn.jsdelivr.net/gh/arthrod/prompting-for-attorneys@77cebdf/fonts/roboto-mono.woff2") format('woff2');}
