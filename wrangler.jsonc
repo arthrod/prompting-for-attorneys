@@ -6,7 +6,12 @@
   "workers_dev": true,
   "build": { "command": "bun run build" },
   "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
-  "ai": { "binding": "AI" },
+  "routes": [{ "pattern": "prompting.arthur.law", "custom_domain": true }],
+  // Model calls go through the playbook demo's Worker, which holds the key and
+  // the monthly budget (arthrod/playbook-generator-bun, worker/model_gateway.ts).
+  "services": [
+    { "binding": "MODEL", "service": "playbook-generator-demo", "entrypoint": "ModelGateway", "remote": true }
+  ],
   // Per Cloudflare location, on top of the in-memory caps in src/ratelimit.ts.
   "ratelimits": [
     { "name": "TRY_IT", "namespace_id": "4101", "simple": { "limit": 12, "period": 60 } }

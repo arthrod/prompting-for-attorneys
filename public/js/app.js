@@ -3,7 +3,7 @@ const L = window.LESSONS, KEY = 'asr-prompting-progress', SIZE = 'asr-prompting-
 const app = document.getElementById('app');
 const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const pad = n => String(n).padStart(2,'0');
-const MODELS = [{ id: 'gpt-oss-20b', name: 'GPT-OSS-20B' }, { id: 'glm-4.7-flash', name: 'GLM-4.7-Flash' }];
+const MODELS = [{ id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' }, { id: 'gpt-oss-20b', name: 'GPT-OSS-20B' }];
 const words = s => s.trim() ? s.trim().split(/\s+/).length : 0;
 let state = {}; try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) {}
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -213,7 +213,7 @@ ${lessonList(slug)}
       // The practice instruction is set by the Worker (src/index.ts). `model` is one of MODELS.
       const res = await fetch('/api/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: p, model: m }) });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 429) { rb.textContent = 'Too many practice runs. Copy the prompt into your own assistant and try again in a minute.'; rm.textContent = 'limit'; }
+      if (res.status === 429) { rb.textContent = (data.error || 'Too many practice runs.') + ' You can also copy the prompt into your own assistant.'; rm.textContent = 'limit'; }
       else if (!res.ok || typeof data.text !== 'string' || !data.text.trim()) throw new Error('empty');
       else { rb.textContent = data.text; rm.textContent = `${((Date.now()-t0)/1000).toFixed(1)} s · ${words(data.text)} words`; }
     } catch (err) { rb.textContent = 'The model could not be reached. Copy the prompt into your own assistant instead.'; rm.textContent = 'error'; }

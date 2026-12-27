@@ -1,14 +1,13 @@
-// Caps try-it so one visitor cannot run up the Workers AI bill. Counters live
-// in the isolate's memory, so they are approximate; the TRY_IT rate-limit
-// binding in wrangler.jsonc adds a cap per Cloudflare location. Prompts are not
-// stored.
+// Slows down any one visitor to try-it. The monthly budget in the playbook demo's
+// ModelGateway is what caps cost. Counters live in the isolate's memory, so they are
+// approximate; the TRY_IT rate-limit binding in wrangler.jsonc adds a cap per
+// Cloudflare location. Prompts are not stored and have no length limit.
 
 export const LIMITS = {
   perIp: 10,
   perIpWindowMs: 600_000,
   global: 12,
   globalWindowMs: 60_000,
-  maxPromptChars: 4_000,
 };
 
 export function decide(

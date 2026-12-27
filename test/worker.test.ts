@@ -2,15 +2,17 @@ import { beforeEach, expect, test } from "bun:test";
 import { createWorker, type Env } from "../src/index.ts";
 import { LIMITS } from "../src/ratelimit.ts";
 
-function fakeEnv(run: Env["AI"]["run"], allowed = true) {
-  const calls: Array<{ model: string; input: Record<string, unknown> }> = [];
+type Chat = Env["MODEL"]["chat"];
+function fakeEnv(chat: Chat, allowed = true) {
+  const calls: Array<Parameters<Chat>[0]> = [];
   const env: Env = {
-    AI: { run: (model, input) => (calls.push({ model, input }), run(model, input)) },
+    MODEL: { chat: (input) => (calls.push(input), chat(input)) },
     TRY_IT: { limit: () => Promise.resolve({ success: allowed }) },
   };
   return { env, calls };
 }
-const answers = (content: string) => () => Promise.resolve({ choices: [{ message: { content } }] });
+const answers = (text: string): Chat => () => Promise.resolve({ ok: true, text, inputTokens: 1, outputTokens: 1 });
+const fails = (status: number, budget = false): Chat => () => Promise.resolve({ ok: false, status, budget });
 let caller = 0;
 let worker = createWorker();
 beforeEach(() => {
@@ -25,10 +27,10 @@ const post = (body: string, env: Env, headers: Record<string, string> = {}) =>
   );
 
 test("the chosen model is the one called", async () => {
-  const { env, calls } = fakeEnv(answers(" Hello. "));
+  const { env, calls } = fakeEnv(answers("Hello."));
   const res = await post(JSON.stringify({ prompt: "Hi", model: "gpt-oss-20b" }), env);
   expect(await res.json()).toEqual({ text: "Hello." });
-  expect(calls[0]!.model).toBe("@cf/openai/gpt-oss-20b");
+  expect(calls[0]!.model).toBe("openai/gpt-oss-20b");
 });
 
 test("bad input never reaches the model", async () => {
@@ -37,9 +39,14 @@ test("bad input never reaches the model", async () => {
   expect((await post("null", env)).status).toBe(400);
   expect((await post(JSON.stringify({ prompt: " " }), env)).status).toBe(400);
   expect((await post(JSON.stringify({ prompt: "Hi", model: "other" }), env)).status).toBe(400);
-  expect((await post(JSON.stringify({ prompt: "x".repeat(4001) }), env)).status).toBe(413);
-  expect((await post("x".repeat(17_000), env)).status).toBe(413);
   expect(calls).toHaveLength(0);
+});
+
+test("a prompt of any length reaches the model whole", async () => {
+  const { env, calls } = fakeEnv(answers("ok"));
+  const prompt = `  START ${"Review this clause carefully. ".repeat(50_000)}END\n`;
+  expect((await post(JSON.stringify({ prompt }), env)).status).toBe(200);
+  expect(calls[0]!.messages[1]!.content === prompt).toBe(true);
 });
 
 test("a forged X-Forwarded-For does not reset the caller's limit", async () => {
@@ -55,10 +62,14 @@ test("a forged X-Forwarded-For does not reset the caller's limit", async () => {
   expect(statuses.at(-1)).toBe(429);
 });
 
-test("the location cap, a model failure and an empty answer are reported", async () => {
-  expect((await post(JSON.stringify({ prompt: "Hi" }), fakeEnv(answers("x"), false).env)).status).toBe(429);
-  expect((await post(JSON.stringify({ prompt: "Hi" }), fakeEnv(() => Promise.reject(new Error("down"))).env)).status).toBe(502);
-  expect((await post(JSON.stringify({ prompt: "Hi" }), fakeEnv(answers("")).env)).status).toBe(502);
+test("the location cap, a model failure and a spent budget are reported", async () => {
+  const ask = async (env: Env) => post(JSON.stringify({ prompt: "Hi" }), env);
+  expect((await ask(fakeEnv(answers("x"), false).env)).status).toBe(429);
+  expect((await ask(fakeEnv(() => Promise.reject(new Error("down"))).env)).status).toBe(502);
+  expect((await ask(fakeEnv(fails(502)).env)).status).toBe(502);
+  const spent = await ask(fakeEnv(fails(429, true)).env);
+  expect(spent.status).toBe(429);
+  expect(await spent.text()).toContain("AI budget for the month");
 });
 
 test("other paths and methods are refused", async () => {

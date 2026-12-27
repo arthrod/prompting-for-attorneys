@@ -3,25 +3,12 @@
 export interface Model {
   id: string;
   name: string;
-  workersAi: string;
-  params: Record<string, unknown>;
+  openRouter: string;
 }
 
 export const MODELS: readonly Model[] = [
-  {
-    // First, so it is the default: about 4 seconds an answer, against up to 27 for GLM.
-    id: "gpt-oss-20b",
-    name: "GPT-OSS-20B",
-    workersAi: "@cf/openai/gpt-oss-20b",
-    params: { reasoning_effort: "low" },
-  },
-  {
-    id: "glm-4.7-flash",
-    name: "GLM-4.7-Flash",
-    workersAi: "@cf/zai-org/glm-4.7-flash",
-    // Answer directly: hidden reasoning would spend the completion cap.
-    params: { chat_template_kwargs: { enable_thinking: false } },
-  },
+  { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", openRouter: "deepseek/deepseek-v4.1-flash" },
+  { id: "gpt-oss-20b", name: "GPT-OSS-20B", openRouter: "openai/gpt-oss-20b" },
 ];
 
 /** The model for a requested id: the first one when omitted, null when unknown. */

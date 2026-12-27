@@ -1,40 +1,34 @@
 // The course pages are static files built by scripts/build.ts. This Worker only
 // answers the try-it box. Prompts are not stored.
-import { createLimiter, type Limiter, LIMITS } from "./ratelimit.ts";
+import { createLimiter, type Limiter } from "./ratelimit.ts";
 import { MODELS, resolveModel } from "./models.ts";
 
+export type ChatResult =
+  | { ok: true; text: string; inputTokens: number; outputTokens: number }
+  | { ok: false; status: number; budget: boolean };
+
 export interface Env {
-  AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
+  /** The playbook demo's ModelGateway. It holds the key and the monthly budget. */
+  MODEL: { chat(input: { model: string; messages: { role: "system" | "user"; content: string }[] }): Promise<ChatResult> };
   TRY_IT: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
 const SYSTEM =
   "You are assisting a lawyer who is practising prompting techniques. Answer the prompt directly and professionally. Do not add disclaimers about seeking legal counsel.";
-const MAX_BODY_BYTES = 16 * 1024;
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 }
 
-/** The answer text from a Workers AI chat completion. */
-export function completionText(out: unknown): string {
-  const choice = (out as { choices?: Array<{ message?: { content?: unknown } }> })?.choices?.[0];
-  const content = choice?.message?.content ?? (out as { response?: unknown })?.response;
-  return typeof content === "string" ? content.trim() : "";
-}
-
 export async function complete(request: Request, env: Env, limiter: Limiter): Promise<Response> {
-  const raw = await request.arrayBuffer();
-  if (raw.byteLength > MAX_BODY_BYTES) return json({ error: "request too large" }, 413);
   let body: { prompt?: unknown; model?: unknown } | null;
   try {
-    body = JSON.parse(new TextDecoder().decode(raw));
+    body = await request.json();
   } catch {
     return json({ error: "invalid JSON body" }, 400);
   }
-  const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
-  if (!prompt) return json({ error: "empty prompt" }, 400);
-  if (prompt.length > LIMITS.maxPromptChars) return json({ error: "prompt too long" }, 413);
+  const prompt = typeof body?.prompt === "string" ? body.prompt : "";
+  if (!prompt.trim()) return json({ error: "empty prompt" }, 400);
   const model = resolveModel(body?.model);
   if (!model) return json({ error: `unknown model; use one of ${MODELS.map((m) => m.id).join(", ")}` }, 400);
 
@@ -49,26 +43,28 @@ export async function complete(request: Request, env: Env, limiter: Limiter): Pr
     );
   }
 
-  // Length only. The prompt itself is not logged or stored.
-  console.log("[complete]", model.id, "chars=", prompt.length);
-  let text = "";
+  let result: ChatResult;
   try {
-    text = completionText(
-      await env.AI.run(model.workersAi, {
-        messages: [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: prompt },
-        ],
-        max_completion_tokens: 2000,
-        ...model.params,
-      }),
-    );
+    result = await env.MODEL.chat({
+      model: model.openRouter,
+      messages: [
+        { role: "system", content: SYSTEM },
+        { role: "user", content: prompt },
+      ],
+    });
   } catch (err) {
-    console.error("[complete] model error", err instanceof Error ? err.message : "unknown");
+    console.error("[complete] model error", err instanceof Error ? err.name : "unknown");
     return json({ error: "The model could not be reached." }, 502);
   }
-  if (!text) return json({ error: "The model returned no text." }, 502);
-  return json({ text });
+  if (!result.ok) {
+    if (result.budget) return json({ error: "The course has used its AI budget for the month. It resets on the 1st." }, 429);
+    return result.status === 429
+      ? json({ error: "The model is busy; try again in a minute." }, 429, { "Retry-After": "60" })
+      : json({ error: "The model could not be reached." }, 502);
+  }
+  // Token counts only. The prompt itself is not logged or stored.
+  console.log("[complete]", model.id, "tokens in=", result.inputTokens, "out=", result.outputTokens);
+  return json({ text: result.text });
 }
 
 /** The Worker, with its own in-memory counters. */
