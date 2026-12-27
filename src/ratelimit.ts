@@ -1,13 +1,13 @@
-// Caps try-it so one visitor cannot spend the shared std/openai quota
-// (10 requests per minute across every arthrod val). In-memory only:
-// prompts are not stored. Approximate when Val Town runs several isolates.
+// Slows down any one visitor to try-it. The monthly budget in the playbook demo's
+// ModelGateway is what caps cost. Counters live in the isolate's memory, so they are
+// approximate; the TRY_IT rate-limit binding in wrangler.jsonc adds a cap per
+// Cloudflare location. Prompts are not stored and have no length limit.
 
 export const LIMITS = {
-  perIp: 3,
+  perIp: 10,
   perIpWindowMs: 600_000,
-  global: 4,
+  global: 12,
   globalWindowMs: 60_000,
-  maxPromptChars: 4_000,
 };
 
 export function decide(
